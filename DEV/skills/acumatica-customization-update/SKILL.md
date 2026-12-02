@@ -2,7 +2,7 @@
 name: acumatica-customization-update
 description: Updates, upgrades, validates, and publishes Acumatica ERP customization projects and packages. Use for .cst, .zip, or project.xml packages; editing packaged DACs, graph extensions, Code_*.xml files, or screens; BuildProject, UploadCustomization, PublishCustomization, PX.CommandLine.exe, Extension Library rebuilds, version-specific screen merges, or upgrades to a newer Acumatica release. Use only when the work involves a customization project or package lifecycle; ordinary application-code changes outside that lifecycle are out of scope.
 metadata:
-  version: 1.1.0
+  version: 1.1.1
 ---
 
 # Acumatica Customization Update
@@ -17,6 +17,8 @@ source, not public docs; and never treat a clean publish as proof the change lan
 
 Within a customization lifecycle, this skill also covers authoring changes to packaged DACs, cache
 and graph extensions, classic and Modern UI screens, database scripts, and Extension Libraries.
+Use the five numbered steps to track progress and stop at the validation or publishing stage the
+user requested.
 
 ## 1. Collect the inputs before touching anything
 
@@ -125,7 +127,7 @@ the site, and even `ValidateCustomization` copies files in rather than being rea
 **Never perform the Web API sign-in yourself**: hand the user a script that prompts locally with
 `Read-Host -AsSecureString` and have them run it.
 
-`references/publishing.md` is the full method reference (all 14 `/method` values), what publish
+[Publishing reference](references/publishing.md) covers 15 `/method` values, what publish
 actually does step by step, DB-script ordering and idempotency, the modern-UI Node/npm requirement,
 what publish leaves behind for diagnosis, and the REST Customization Web API.
 
@@ -148,6 +150,6 @@ must be rebuilt against the target site's assemblies"), not a speculative patch.
 ## References
 
 - `references/project-structure.md` — both project layouts file-by-file; how the folder maps to the package; what you may hand-edit.
-- `references/publishing.md` — full PXCommandLine reference, publish pipeline, DB scripts, validation without publishing, REST Web API.
+- `references/publishing.md` — PXCommandLine methods, publish pipeline, DB scripts, validation without publishing, REST Web API.
 - `references/upgrade-failures.md` — the four kinds of upgrade failure; rebuilding an Extension Library DLL; pinning a third-party .NET library to the site's shipped versions.
 - `references/authoring-patterns.md` — naming/numbering conventions, verified DAC patterns, long operations, core platform screens with no CodeRepository source.

@@ -1,6 +1,6 @@
 # Publishing: PXCommandLine, the publish pipeline, and the REST API
 
-`PX.CommandLine.exe` (in the target site's `\Bin`) pushes a project to a site without the browser
+`PX.CommandLine.exe` (in the target site's `Bin` folder) pushes a project to a site without the browser
 Editor. It is a thin launcher: it spins up the site's application host and hands the arguments to the
 platform's offline-publish entry point, so everything below runs *inside* that site's app domain and
 against that site's assemblies.
@@ -11,7 +11,7 @@ explicitly — otherwise the tool insists on being located in a `Bin` folder.
 ## Contents
 
 - [Core workflow](#core-workflow)
-- [Full method reference](#full-method-reference)
+- [Method reference](#method-reference)
 - [Gotchas](#gotchas-learned-the-hard-way)
 - [Validating without publishing](#validating-without-publishing)
 - [Publish pipeline](#what-publish-actually-does)
@@ -45,26 +45,32 @@ a project with that name already exists), then:
 PX.CommandLine.exe /website "<site root>" /method PublishCustomization /name "ProjectName" /merge
 ```
 
-## Full method reference
+## Method reference
 
 | `/method` | Arguments | What it does |
 | --- | --- | --- |
-| `BuildProject` | `/in <folder> /out <zip>`; optional `/description <text>`, `/level <N>`, `/include <srcFile> <destInPackage>` (repeatable), `/includedirectory <srcDir> <destDir>` (repeatable), `/system <file>` (repeatable) | Turns a source folder into a package `.zip`. `/include*` is how prebuilt DLLs get into the package. |
+| `BuildProject` | `/in <folder> /out <zip>`. Optional `/description <text>` and `/level <N>`. Repeat `/include <srcFile> <destInPackage>`, `/includeDirectory <srcDir> <destDir>`, or `/system <file>` once per input as needed. | Builds a package from a source folder. The tool preserves the source project level when `/level` is omitted. Use a flat directory containing only files with `/includeDirectory`. |
 | `UploadCustomization` | `/path <zip>`; optional `/name <projectName>`, `/replace` | Stores the package in the site's database. Does not publish. |
 | `PublishCustomization` | `/name "A\|B\|C"`; optional `/merge`, `/skipPreviouslyExecutedDbScripts` | Publishes one or more projects (names separated by `\|`). |
-| `ValidateCustomization` | `/src <site folder>` | Validates + compiles a published document taken from another site against *this* site. See below. |
-| `ValidateExtensions` | optional `/output json` | Validates the graph/cache extensions currently loaded in the app domain. Exit code 1 on errors. |
-| `MergePackages` | `/packages "path;name\|path;name\|..."` | Merges several packages into one document/package. |
-| `UpdatePages` | `/path <package or folder>`; optional `/replace`, `/differentsources`, `/aspxfiles <a> <b> ...` | Rebuilds page customizations against the current site's pages. |
-| `DeleteProject` | `/name <projectName>` | Deletes the project from the site's database. |
+| `ValidateCustomization` | `/src <source site folder>`. See [validation temp directory](#validation-temp-directory). | Loads the source site's published package and validates it against the target website. This can copy files into the target site. |
+| `ValidateExtensions` | `/output json` (optional). See [validation temp directory](#validation-temp-directory). | Loads site assemblies and validates graph and cache extensions. The graph validation pass checks graphs that are customization types or have at least one customization extension. Validation errors produce exit code `1`. |
+| `MergePackages` | `/packages "path;name\|path;name\|..." /resultPath <zip>`. Optional `/level <N>`. | Merges packages into the specified output file. Keep the quoted package list on one line. |
+| `ExportSnapshot` | `/config <configurationName>` and optional `/c <companyId>`. | Writes an XML-format tenant snapshot through the configured storage provider. For `App_Data\SnapshotConfigs\MyConfig.esc`, pass `/config MyConfig`. An unknown name can use the default table rules. An omitted or nonnumeric `/c`, or an integer below `2`, selects company `2`. Specify the intended company ID and verify the configuration name before exporting. |
+| `UpdatePages` | `/path <package or folder>`. Optional `/replace`, `/differentsources`, and `/aspxfiles <a> <b> ...`. | Rebuilds and writes page customizations against the current site's pages. `/replace` writes over the original pages. |
+| `DeleteProject` | `/name <projectName>` | Deletes an unpublished project from the site database. A published project is rejected. |
 | `RemoveCustomization` | — | Strips *all* customization from the site. |
-| `RunPluginsUpdate` | — | Runs customization plug-ins' `UpdateDatabase()` on their own, replaying DB scripts. |
-| `UpgradeCustomization` | — | Reports upgrade status; exit code 1 plus a message if the site is not in a publishable state. |
+| `RunPluginsUpdate` | — | Runs customization plug-ins’ `UpdateDatabase()` and processes post-update database items when a published customization document exists, even if there are no plug-ins. |
+| `UpgradeCustomization` | — | Can validate and republish the saved customization after a website upgrade. With `UseSharedCustomization=True` in `web.config`, it also synchronizes with the shared publication, which can apply or remove local customization. A stored customization error message produces exit code `1`. |
 | `CompileJs` | optional `/dev` | Compiles the modern-UI frontend sources without a full publish. |
-| `RunTest` | — | Just brings up the site's application host (up to ~5 minutes) — a quick "does this site even start" check. |
+| `RunTest` | — | Checks that the application host can be created and the service container initialized. Prints `Test passed.` on success (exit code `0`). An exception caught by the dispatcher returns `2`. |
+| `RepublishUICustomization` | `/tenants "TenantA\|TenantB"`. Optional `/logfile <path>`. | When a customization is published, removes existing generated Modern UI customization files for all tenants, then rebuilds them for the listed tenants. Include every tenant that needs the customization. |
 
 Check the argument list of any unfamiliar method before running it against a live site; several of
 them default to the destructive option.
+
+### Validation temp directory
+
+`ValidateCustomization` and `ValidateExtensions` both read `CustomizationTempFilesPath` from the target site's `web.config`. If the setting is missing or empty, pass `/CustomizationTempFilesPath <path>` to the command.
 
 ## Gotchas learned the hard way
 
@@ -110,7 +116,6 @@ Consequences worth exploiting and worth fearing:
   a rollback list for DLLs) before compiling. Do not run it against production.
 - **If the zip is not at that path, the method returns silently with exit code 0.** Silence is not
   proof of validation — check that the file exists first.
-- It needs `CustomizationTempFilesPath` in `web.config` (or the same key passed as an argument).
 - Pointing `/src` at the same live, running site you are validating against fails with an
   infrastructure error — use a separate source folder.
 
